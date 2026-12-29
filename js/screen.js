@@ -88,6 +88,7 @@ function openScreen(url,title){
  const hint=document.createElement('output');
  hint.style.color='#91bdff';
  stage.append(hint);
+ let brightness=1;
  let finger,hold,tap,previous,original,fade;
  function flash(text,zone=1){
   clearTimeout(fade);
@@ -114,7 +115,9 @@ function openScreen(url,title){
   if(!e.isPrimary||e.button!==0)return cancel();
   const rect=v.getBoundingClientRect();
   const zone=Math.min(2,Math.floor(3*(e.clientX-rect.left)/rect.width));
-  finger={id:e.pointerId,x:e.clientX,y:e.clientY,zone};
+  const left=e.clientX-rect.left<rect.width/2;
+  finger={id:e.pointerId,x:e.clientX,y:e.clientY,zone,left,
+   base:left?brightness:(v.muted?0:v.volume),span:rect.height*.55};
   v.setPointerCapture(e.pointerId);
   hold=setTimeout(()=>{
    if(v.paused)return;
@@ -126,13 +129,38 @@ function openScreen(url,title){
   },400);
  };
  v.onpointermove=e=>{
-  if(finger?.id===e.pointerId&&Math.hypot(e.clientX-finger.x,e.clientY-finger.y)>22)cancel();
+  if(finger?.id!==e.pointerId||original!=null)return;
+  const dy=finger.y-e.clientY,dx=e.clientX-finger.x;
+  if(!finger.sliding){
+   if(Math.hypot(dx,dy)<12)return;
+   if(Math.abs(dy)<Math.abs(dx)*1.2)return cancel();
+   clearTimeout(hold);
+   clearTimeout(tap);
+   previous=null;
+   finger.sliding=true;
+  }
+  const level=finger.base+dy/finger.span;
+  if(finger.left){
+   brightness=Math.max(.15,Math.min(1.6,level));
+   v.style.filter='brightness('+brightness+')';
+   flash('画面亮度 '+Math.round(brightness*100)+'%');
+  }else{
+   const target=Math.max(0,Math.min(1,level));
+   try{v.volume=target}catch{}
+   if(Math.abs(v.volume-target)>.001||finger.blocked){
+    finger.blocked=true;
+    flash('请用设备音量键调节');
+    return;
+   }
+   if(target>0)v.muted=false;
+   flash('音量 '+Math.round(v.volume*100)+'%');
+  }
  };
  v.onpointercancel=cancel;
  v.onlostpointercapture=e=>{if(finger?.id===e.pointerId)cancel()};
  v.onpointerup=e=>{
   if(finger?.id!==e.pointerId)return;
-  if(original!=null)return cancel();
+  if(finger.sliding||original!=null)return cancel();
   const {zone}=finger;
   release();
   clearTimeout(tap);
