@@ -164,6 +164,7 @@ const Sources=(()=>{
   }catch{state.textContent='Stremio · 影片编号查询失败，请稍后重试'}
  }
  function search(parent,q,m){
+  HPP.search(parent,q,m,sources,picker);
   const plugins=active().filter(s=>s.kind==='stremio');
   if(m&&plugins.length)stremio(parent,m,plugins);
   const regular=active().filter(s=>s.kind!=='stremio');
@@ -221,7 +222,7 @@ const Sources=(()=>{
  }
  function renderHG(row,s,persist,remove){
   const summary=el('strong','',s.name+' · '+s.plugins.length+' 个插件');
-  const note=el('small','','仅管理清单与检测代码，HPP 脚本尚不能在网页中播放。');
+  const note=el('small','','实验支持部分固定版本。启用后在搜索结果或影片详情展开插件才会发送查询。');
   const results=el('details','');
   results.append(el('summary','','查看插件与兼容性'));
   const checks=[];
@@ -236,12 +237,19 @@ const Sources=(()=>{
     }catch{status.textContent='读取失败，请检查网络或跨域权限'}
     finally{check.disabled=false}
    });
-   checks.push(check);entry.append(label,check,status);results.append(entry);
+   checks.push(check);entry.append(label,check,status);const profile=HPP.profile(p);
+   if(profile){
+    entry.append(el('small','',profile[2]),btn(p.on?'停用试用':'启用试用','secondary',()=>{
+     p.on=!p.on;persist();
+    }));
+   }
+   results.append(entry);
   }
   const refresh=btn('刷新订阅','secondary',async()=>{
    refresh.disabled=true;
    try{
     const updated=await hgList(s.url);
+    for(const p of updated)p.on=s.plugins.some(old=>old.on&&old.url===p.url&&p.version===old.version);
     s.plugins=updated;persist();
    }catch{note.textContent='刷新失败，保留上次清单'}
    finally{refresh.disabled=false}
