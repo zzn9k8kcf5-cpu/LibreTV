@@ -318,8 +318,8 @@ nav button.active{
 </style>
 <link rel="stylesheet" href="/css/screen.css?v=gestures">
 <script defer src="/js/screen.js?v=lines1"></script>
-<script defer src="/js/hpp.js"></script>
-<script defer src="/js/sources.js?v=hpp1"></script>
+<script defer src="/js/hpp.js?v=2"></script>
+<script defer src="/js/sources.js?v=hpp2"></script>
 <style>
 .sourceButton{background:#91bdff19;color:#bad8ff;border-radius:20px;padding:10px 14px;white-space:nowrap}
 .sources{padding:28px;line-height:1.6}
@@ -524,7 +524,28 @@ function show(m){
    const item=list.find(f=>matchesFilm(m,f));
    const link=item?.vod_play_url?.split("#")[0].split("$")[1];
    if(!link?.startsWith("https://")){
-    play.textContent="内置片库暂无片源";
+    if(m.type!=="movie"){play.textContent="内置片库暂无片源";return}
+    play.textContent="正在匹配公版电影…";
+    const res=await fetch("/archive?movie="+encodeURIComponent(m.id),{signal:AbortSignal.timeout(18000)});
+    if(!res.ok)throw Error();
+    const {items}=await res.json();
+    if(!items.length){play.textContent="未找到匹配的公版影片";return}
+    const versions=el("select");
+    versions.setAttribute("aria-label","公版电影版本");
+    const origin=el("a","","查看档案与授权");
+    origin.target="_blank";origin.rel="noopener";origin.style.color="#91bdff";
+    items.forEach((f,i)=>versions.add(new Option("版本 "+(i+1)+" · "+f.minutes+" 分钟 · "+Math.round(f.bytes/1048576)+" MB",i)));
+    versions.onchange=()=>origin.href="https://archive.org/details/"+items[versions.selectedIndex].id;
+    versions.onchange();
+    const panel=el("div","sourcePick");
+    panel.append(versions,origin);
+    box.insertBefore(panel,play);
+    play.disabled=false;
+    play.textContent="▶ 播放公版影片";
+    play.onclick=()=>{
+     const i=versions.selectedIndex;
+     openScreen([...items.slice(i),...items.slice(0,i)].map(f=>f.url),m.title);
+    };
     return;
    }
    play.disabled=false;

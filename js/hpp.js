@@ -1,9 +1,9 @@
 // Only run reviewed versions, in an opaque-origin frame with per-site network permissions.
 const HPP=(()=>{
  const supported={
-  '4kav':['a54495d44d915209231baade49bcc1b274e8284f484ffa66c4ce6fbd49499268','https://4kmp.com','上游曾返回 403'],
-  hjkk:['aad4684da771d0fad24153a0e229f14a1b3ac9aad700377d17e987f9fc339481','https://www.hanjukankan.com','站点结构可能已变更'],
-  wwgz:['7c7873bf3e5c85b68422b2f44487025289b95a9c82ce41cce2dfba5bb5454598','https://vip.wwgz.cn:5200 https://api.nmvod.me:520','需站点允许跨域请求']
+  '4kav':['a54495d44d915209231baade49bcc1b274e8284f484ffa66c4ce6fbd49499268','https://4kmp.com','实测 403 · 暂不可用'],
+  hjkk:['aad4684da771d0fad24153a0e229f14a1b3ac9aad700377d17e987f9fc339481','https://www.hanjukankan.com','搜索页已变为文件浏览器 · 暂不可用'],
+  wwgz:['7c7873bf3e5c85b68422b2f44487025289b95a9c82ce41cce2dfba5bb5454598','https://vip.wwgz.cn:5200 https://api.nmvod.me:520','上游缺少搜索模板 · 暂不可用']
  };
  function profile(p){
   return Object.hasOwn(supported,p.id)&&p.url==='https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/'+p.id+'.js'?supported[p.id]:null;
