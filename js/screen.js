@@ -85,11 +85,83 @@ function openScreen(url,title){
    else v.webkitEnterFullscreen();
   }catch{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else out.textContent='当前浏览器仅支持网页全屏'}
  });
- v.onclick=()=>{if(stage.classList.contains('quiet'))reveal();else if(!v.paused)stage.classList.add('quiet')};
+ const hint=document.createElement('output');
+ hint.style.color='#91bdff';
+ stage.append(hint);
+ let finger,hold,tap,previous,original,fade;
+ function flash(text,zone=1){
+  clearTimeout(fade);
+  hint.style.left=[20,50,80][zone]+'%';
+  hint.textContent=text;
+  fade=setTimeout(()=>hint.textContent='',750);
+ }
+ function release(){
+  clearTimeout(hold);
+  finger=null;
+  if(original!=null){
+   v.playbackRate=original;
+   original=null;
+   hint.textContent='';
+  }
+ }
+ function cancel(){
+  release();
+  clearTimeout(tap);
+  previous=null;
+ }
+ v.oncontextmenu=e=>e.preventDefault();
+ v.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return cancel();
+  const rect=v.getBoundingClientRect();
+  const zone=Math.min(2,Math.floor(3*(e.clientX-rect.left)/rect.width));
+  finger={id:e.pointerId,x:e.clientX,y:e.clientY,zone};
+  v.setPointerCapture(e.pointerId);
+  hold=setTimeout(()=>{
+   if(v.paused)return;
+   original=v.playbackRate;
+   v.playbackRate=2;
+   clearTimeout(fade);
+   hint.style.left='50%';
+   hint.textContent='▶▶  2× 加速中';
+  },400);
+ };
+ v.onpointermove=e=>{
+  if(finger?.id===e.pointerId&&Math.hypot(e.clientX-finger.x,e.clientY-finger.y)>22)cancel();
+ };
+ v.onpointercancel=cancel;
+ v.onlostpointercapture=e=>{if(finger?.id===e.pointerId)cancel()};
+ v.onpointerup=e=>{
+  if(finger?.id!==e.pointerId)return;
+  if(original!=null)return cancel();
+  const {zone}=finger;
+  release();
+  clearTimeout(tap);
+  if(previous===zone){
+   previous=null;
+   if(zone===1){
+    if(v.paused){start();flash('继续播放')}
+    else{v.pause();flash('已暂停')}
+   }else{
+    jump(zone===0?-10:10);
+    flash(zone===0?'−10 秒':'+10 秒',zone);
+   }
+   return;
+  }
+  previous=zone;
+  tap=setTimeout(()=>{
+   previous=null;
+   if(stage.classList.contains('quiet'))reveal();
+   else if(!v.paused)stage.classList.add('quiet');
+  },310);
+ };
+ window.addEventListener('blur',cancel);
+ document.addEventListener('visibilitychange',cancel);
+ v.addEventListener('pause',cancel);
  stage.onpointermove=e=>{if(e.pointerType==='mouse')reveal()};
  stage.onfocusin=reveal;
- for(const row of [top,bar])row.onpointerdown=reveal;
+ for(const row of [top,bar])row.onpointerdown=()=>{cancel();reveal()};
  dialog.onclose=()=>{
+  cancel();clearTimeout(fade);window.removeEventListener("blur",cancel);document.removeEventListener("visibilitychange",cancel);
   clearTimeout(timer);v.onerror=null;v.pause();v.removeAttribute('src');v.load();dialog.remove();
  };
  document.body.append(dialog);
