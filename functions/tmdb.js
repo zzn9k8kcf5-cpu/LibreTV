@@ -136,6 +136,7 @@ export async function onRequestGet({ request, env }) {
       list
     }, {
       headers: {
+        "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "public, max-age=1800"
       }
     });
