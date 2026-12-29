@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="夜幕影院">
+<meta name="theme-color" content="#080a10">
+<title>夜幕影院 · NIGHTFALL CINEMA</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080a10;color:white;
+ font-family:-apple-system,BlinkMacSystemFont,sans-serif
+}
+button,input{font:inherit}
+button{cursor:pointer;border:0;color:white}
+header{
+ position:sticky;top:0;z-index:20;
+ display:flex;align-items:center;gap:24px;
+ padding:18px 4%;background:#080a10cc;
+ backdrop-filter:blur(25px);
+ -webkit-backdrop-filter:blur(25px)
+}
+.logo{font-size:23px;font-weight:800;white-space:nowrap}
+.logo span{color:#91bdff}
+nav{display:flex;gap:5px;overflow:auto;flex:1}
+nav button{
+ background:none;padding:10px 15px;
+ white-space:nowrap;border-radius:25px;color:#bbb
+}
+nav button.active{background:#ffffff22;color:white}
+form{display:flex;gap:5px}
+input{
+ background:#ffffff15;border:1px solid #ffffff20;
+ color:white;border-radius:20px;
+ padding:11px 15px;width:160px;outline:none
+}
+form button{background:none;font-size:20px}
+.hero{
+ min-height:56vh;background-size:cover;
+ background-position:center;display:flex;
+ align-items:flex-end;padding:6% 5%;
+ transition:background-image .6s
+}
+.heroText{max-width:580px}
+.kicker{
+ font-size:12px;letter-spacing:4px;
+ color:#b2d5ff;font-weight:600
+}
+h1{font-size:clamp(32px,5vw,68px);margin:14px 0}
+.meta{color:#c5c9d4;font-size:14px;margin:12px 0}
+.rating{color:#ffcf65}
+.desc{
+ color:#e1e4ed;line-height:1.8;
+ display:-webkit-box;-webkit-line-clamp:3;
+ -webkit-box-orient:vertical;overflow:hidden
+}
+.primary,.secondary{
+ padding:14px 24px;border-radius:13px;
+ margin:6px 8px 6px 0;font-weight:600
+}
+.primary{background:white;color:#111}
+.secondary{background:#ffffff25;backdrop-filter:blur(15px)}
+section{margin:28px 0}
+h2{font-size:23px;margin:0 4% 16px}
+.row{
+ display:flex;overflow-x:auto;gap:16px;
+ padding:5px 4% 18px;scroll-snap-type:x proximity
+}
+.row::-webkit-scrollbar,nav
+.card{
+ flex:0 0 clamp(140px,17vw,220px);
+ background:none;text-align:left;padding:0;
+ scroll-snap-align:start;transition:transform .2s;
+ min-width:0
+}
+.card:active{transform:scale(.97)}
+.poster{
+ aspect-ratio:2/3;background:#171c29;
+ border-radius:15px;overflow:hidden;
+ position:relative;display:grid;place-items:center
+}
+.poster img{width:100%;height:100%;object-fit:cover}
+.score{
+ position:absolute;bottom:9px;right:9px;
+ padding:5px 8px;background:#000b;
+ border-radius:8px;color:#ffd66c;font-size:12px
+}
+.name{
+ margin-top:10px;font-size:15px;font-weight:600;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.year{font-size:13px;color:#9599a5;margin-top:5px}
+.grid{
+ display:grid;gap:20px 15px;padding:0 4%;
+ grid-template-columns:repeat(auto-fill,minmax(145px,1fr))
+}
+dialog{
+ color:white;background:#171a22;
+ border:1px solid #ffffff18;border-radius:25px;
+ max-width:650px;width:92%;padding:0;
+ max-height:88vh;overflow:auto
+}
+dialog
+.cover{width:100%;aspect-ratio:16/9;object-fit:cover}
+.info{padding:25px}
+.info h2{margin:0 0 12px}
+.info p{line-height:1.8;color:#ccd1df}
+.close{
+ position:absolute;top:15px;right:15px;
+ border-radius:50%;background:#000a;
+ width:38px;height:38px;font-size:23px
+}
+footer{text-align:center;color:#818797;padding:40px;font-size:12px}
+footer a{color:#b1caff}
+.message{color:#aeb6c8;padding:30px 4%}
+.more{display:block;margin:24px auto}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ header{flex-wrap:wrap;gap:10px;padding:13px 4%}
+ nav{order:3;flex-basis:100%}
+ form{margin-left:auto}
+ .hero{min-height:48vh}
+ input{width:140px}
+}
+@media(max-width:480px){
+ .logo{font-size:19px}
+ input{width:115px}
+ .grid{grid-template-columns:repeat(2,1fr)}
+ .hero{min-height:440px}
+ .desc{font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo"><span>☾</span> 夜幕影院</div>
+ <nav id="nav"></nav>
+ <form id="search">
+  <input id="keyword" placeholder="搜索全球影视" aria-label="搜索影片">
+  <button aria-label="搜索">⌕</button>
+ </form>
+</header>
+
+<div id="hero" class="hero">
+ <div class="heroText">
+  <div class="kicker">NIGHTFALL CINEMA</div>
+  <h1 id="title">夜幕影院</h1>
+  <div id="meta" class="meta"></div>
+  <p id="intro" class="desc">夜幕降临，好戏开场。</p>
+  <button id="detail" class="primary">查看详情</button>
+  <button id="save" class="secondary">＋ 收藏</button>
+ </div>
+</div>
+
+<main id="main"></main>
+<dialog id="modal"></dialog>
+
+<footer>
+ 夜幕影院 · NIGHTFALL CINEMA<br><br>
+ 影视资料由
+ <a href="https://www.themoviedb.org/">TMDB</a>
+ 提供<br><br>
+ This product uses the TMDB API but is not endorsed
+ or certified by TMDB.
+</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const main=$("main");
+const modal=$("modal");
+let current=null;
+let timer;
+let version=0;
+let favorites=[];
+try{
+ favorites=JSON.parse(localStorage.getItem("nightFav")||"[]");
+ if(!Array.isArray(favorites))favorites=[];
+}catch{}
+
+const categories={
+ home:"首页",movie:"电影",tv:"电视剧",
+ korea:"韩剧",usa:"美剧",japan:"日剧",
+ china:"国产剧",uk:"英剧",animation:"动漫",
+ documentary:"纪录片",top:"高分经典",
+ upcoming:"即将上映",fav:"我的收藏"
+};
+
+function el(tag,cls,text){
+ const e=document.createElement(tag);
+ if(cls)e.className=cls;
+ if(text!==undefined)e.textContent=text;
+ return e;
+}
+
+function btn(text,cls,action){
+ const b=el("button",cls,text);
+ b.onclick=action;
+ return b;
+}
+
+function key(m){return m.type+"-"+m.id}
+
+function saved(m){
+ return favorites.some(x=>key(x)===key(m));
+}
+
+function toggle(m,b){
+ if(saved(m)){
+  favorites=favorites.filter(x=>key(x)!==key(m));
+ }else{
+  favorites.unshift(m);
+ }
+ try{
+  localStorage.setItem("nightFav",JSON.stringify(favorites));
+ }catch{
+  alert("设备存储空间不足，收藏未能永久保存");
+ }
+ b.textContent=saved(m)?"✓ 已收藏":"＋ 收藏";
+ if(current&&key(current)===key(m)){
+  $("save").textContent=b.textContent;
+ }
+}
+
+async function load(type,page=1,wd=""){
+ const q=new URLSearchParams({type,page});
+ if(wd)q.set("wd",wd);
+ const r=await fetch("/tmdb?"+q);
+ const d=await r.json();
+ if(!r.ok||!d.success)throw Error(d.error||"加载失败");
+ return d;
+}
+
+function card(m){
+ const c=btn("","card",()=>show(m));
+ const p=el("div","poster");
+ if(m.poster){
+  const img=el("img");
+  img.src=m.poster;
+  img.loading="lazy";
+  img.alt=m.title;
+  img.onerror=()=>img.remove();
+  p.append(img);
+ }else{
+  p.append(el("span","",m.title));
+ }
+ p.append(el("span","score","★ "+m.rating));
+ c.append(p,el("div","name",m.title),
+ el("div","year",(m.date||"").slice(0,4)+" · "+
+ (m.type==="tv"?"电视剧":"电影")));
+ return c;
+}
+
+function show(m){
+ modal.replaceChildren();
+ const close=btn("×","close",()=>modal.close());
+ modal.append(close);
+ if(m.backdrop||m.poster){
+  const img=el("img","cover");
+  img.src=m.backdrop||m.poster;
+  img.alt=m.title;
+  modal.append(img);
+ }
+ const box=el("div","info");
+ box.append(
+  el("h2","",m.title),
+  el("div","meta",m.original_title||""),
+  el("div","rating","★ "+m.rating+"  ·  "+m.date),
+  el("p","",m.overview)
+ );
+ const play=btn("▶ 前往播放器搜索","primary",()=>{
+  location.href="/?ac=videolist&wd="+encodeURIComponent(m.title);
+ });
+ const fav=btn(saved(m)?"✓ 已收藏":"＋ 收藏","secondary",
+ ()=>toggle(m,fav));
+ const official=btn("查看 TMDB","secondary",()=>{
+  window.open("https://www.themoviedb.org/"+
+   (m.type==="tv"?"tv":"movie")+"/"+m.id,
+   "_blank","noopener");
+ });
+ box.append(play,fav,official);
+ box.append(el("p","","播放取决于已配置的影视源。若播放器未自动搜索，请输入片名。"));
+ modal.append(box);
+ modal.showModal();
+}
+
+function feature(m){
+ current=m;
+ $("hero").style.backgroundImage=
+  "linear-gradient(90deg,#080a10e6,transparent 95%),"+
+  "linear-gradient(0deg,#080a10,transparent 85%),"+
+  `url("${m.backdrop||m.poster||""}")`;
+ $("title").textContent=m.title;
+ $("meta").textContent="★ "+m.rating+"   ·   "+
+ (m.date||"").slice(0,4)+"   ·   "+
+ (m.type==="tv"?"电视剧":"电影");
+ $("intro").textContent=m.overview;
+ $("detail").onclick=()=>show(m);
+ $("save").textContent=saved(m)?"✓ 已收藏":"＋ 收藏";
+ $("save").onclick=()=>toggle(m,$("save"));
+}
+
+async function home(v){
+ $("hero").hidden=false;
+ const groups=[
+  ["trending","今日全球热门"],
+  ["latest","最新上映电影"],
+  ["tv","热门电视剧"],
+  ["top","高分经典"],
+  ["korea","热门韩剧"],
+  ["usa","热门美剧"],
+  ["china","国产电视剧"],
+  ["animation","动画电影"],
+  ["documentary","探索纪录片"]
+ ];
+ await Promise.allSettled(groups.map(async([type,name])=>{
+  const section=el("section");
+  const row=el("div","row");
+  section.append(el("h2","",name),row);
+  main.append(section);
+  try{
+   const d=await load(type);
+   if(v!==version)return;
+   d.list.forEach(m=>row.append(card(m)));
+   if(type==="trending"){
+    const items=d.list.filter(m=>m.backdrop).slice(0,8);
+    if(items.length){
+     let i=0;
+     feature(items[0]);
+     timer=setInterval(()=>{
+      if(!modal.open&&!document.hidden){
+       feature(items[++i%items.length]);
+      }
+     },7000);
+    }
+   }
+  }catch{
+   row.append(el("p","message","加载失败，请稍后刷新"));
+  }
+ }));
+}
+
+async function browse(type,wd=""){
+ const v=++version;
+ clearInterval(timer);
+ main.replaceChildren();
+ window.scrollTo(0,0);
+ document.querySelectorAll("nav button").forEach(b=>{
+  b.classList.toggle("active",b.dataset.type===type&&!wd);
+ });
+ if(type==="home"&&!wd)return home(v);
+ $("hero").hidden=true;
+ const title=wd?"搜索结果 · "+wd:categories[type];
+ const section=el("section");
+ const grid=el("div","grid");
+ section.append(el("h2","",title),grid);
+ main.append(section);
+ if(type==="fav"&&!wd){
+  favorites.forEach(m=>grid.append(card(m)));
+  if(!favorites.length)main.append(el("p","message","还没有收藏影片"));
+  return;
+ }
+ let page=1;
+ const more=btn("加载更多","secondary more",next);
+ main.append(more);
+ async function next(){
+  more.disabled=true;
+  more.textContent="加载中…";
+  try{
+   const d=await load(type,page,wd);
+   if(v!==version)return;
+   d.list.forEach(m=>grid.append(card(m)));
+   if(page===1&&!d.list.length){
+    grid.append(el("p","message","没有找到相关影片"));
+   }
+   more.hidden=page>=Math.min(d.total_pages,500);
+   page++;
+   more.textContent="加载更多";
+  }catch{
+   more.textContent="加载失败，点击重试";
+  }
+  more.disabled=false;
+ }
+ await next();
+}
+
+Object.entries(categories).forEach(([type,name])=>{
+ const b=btn(name,"",()=>{
+  $("keyword").value="";
+  browse(type);
+ });
+ b.dataset.type=type;
+ $("nav").append(b);
+});
+
+$("search").onsubmit=e=>{
+ e.preventDefault();
+ const q=$("keyword").value.trim();
+ if(q)browse("trending",q);
+};
+
+browse("home");
+</script>
+</body>
+</html>
