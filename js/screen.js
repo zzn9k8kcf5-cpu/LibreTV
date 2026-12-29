@@ -110,15 +110,22 @@ function openScreen(url,title){
   clearTimeout(tap);
   previous=null;
  }
- v.oncontextmenu=e=>e.preventDefault();
- v.onpointerdown=e=>{
+ // Keep iPad long presses off Safari's native video surface.
+ const pad=document.createElement('div');
+ pad.setAttribute('aria-hidden','true');
+ pad.style.cssText='position:absolute;inset:0;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent';
+ v.after(pad);
+ for(const type of ['touchstart','gesturestart','contextmenu','selectstart']){
+  pad.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+ }
+ pad.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return cancel();
   const rect=v.getBoundingClientRect();
   const zone=Math.min(2,Math.floor(3*(e.clientX-rect.left)/rect.width));
   const left=e.clientX-rect.left<rect.width/2;
   finger={id:e.pointerId,x:e.clientX,y:e.clientY,zone,left,
    base:left?brightness:(v.muted?0:v.volume),span:rect.height*.55};
-  v.setPointerCapture(e.pointerId);
+  pad.setPointerCapture(e.pointerId);
   hold=setTimeout(()=>{
    if(v.paused)return;
    original=v.playbackRate;
@@ -128,7 +135,7 @@ function openScreen(url,title){
    hint.textContent='▶▶  2× 加速中';
   },400);
  };
- v.onpointermove=e=>{
+ pad.onpointermove=e=>{
   if(finger?.id!==e.pointerId||original!=null)return;
   const dy=finger.y-e.clientY,dx=e.clientX-finger.x;
   if(!finger.sliding){
@@ -156,9 +163,9 @@ function openScreen(url,title){
    flash('音量 '+Math.round(v.volume*100)+'%');
   }
  };
- v.onpointercancel=cancel;
- v.onlostpointercapture=e=>{if(finger?.id===e.pointerId)cancel()};
- v.onpointerup=e=>{
+ pad.onpointercancel=cancel;
+ pad.onlostpointercapture=e=>{if(finger?.id===e.pointerId)cancel()};
+ pad.onpointerup=e=>{
   if(finger?.id!==e.pointerId)return;
   if(finger.sliding||original!=null)return cancel();
   const {zone}=finger;
