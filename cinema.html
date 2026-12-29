@@ -366,7 +366,7 @@ try{
 }catch{}
 
 const categories={
- home:"首页",movie:"电影",tv:"电视剧",
+ home:"首页",available:"有片源",movie:"电影",tv:"电视剧",
  korea:"韩剧",usa:"美剧",japan:"日剧",
  china:"国产剧",uk:"英剧",animation:"动漫",
  documentary:"纪录片",top:"高分经典",
@@ -409,7 +409,31 @@ function toggle(m,b){
  }
 }
 
+let catalogRequest;
+function library(){
+ return catalogRequest??=fetch("/testvod?v=library1")
+  .then(async r=>{
+   if(!r.ok)throw Error("片库暂时无法访问");
+   const {list}=await r.json();
+   return list.filter(f=>f.film&&f.vod_play_url);
+  }).catch(err=>{catalogRequest=null;throw err});
+}
 async function load(type,page=1,wd=""){
+ if(type==="available")return {list:(await library()).map(f=>f.film),total_pages:1};
+ if(wd){
+  const local=(await library().catch(()=>[])).filter(f=>f.vod_name.toLowerCase().includes(wd.toLowerCase())).map(f=>f.film);
+  try{
+   const data=await remote(type,page,wd);
+   data.list=[...(page===1?local:[]),...data.list.filter(m=>!local.some(f=>key(f)===key(m)))];
+   return data;
+  }catch(e){
+   if(page===1&&local.length)return {list:local,total_pages:1};
+   throw e;
+  }
+ }
+ return remote(type,page,wd);
+}
+async function remote(type,page,wd){
  const q=new URLSearchParams({type,page});
  if(wd)q.set("wd",wd);
  const r=await fetch("/tmdb?"+q);
@@ -426,11 +450,18 @@ function card(m){
   img.src=m.poster;
   img.loading="lazy";
   img.alt=m.title;
-  img.onerror=()=>img.remove();
+  img.onerror=()=>img.replaceWith(el("span","",m.title));
   p.append(img);
  }else{
   p.append(el("span","",m.title));
  }
+ library().then(list=>{
+  if(list.some(f=>matchesFilm(m,f))){
+   const mark=el("span","","▶ 有片源");
+   mark.style.cssText="position:absolute;top:9px;left:9px;background:#08101deb;color:#bddcff;font-size:12px;border-radius:9px;padding:5px 8px";
+   p.append(mark);
+  }
+ }).catch(()=>{});
  p.append(el("span","score","★ "+m.rating));
  c.append(p,el("div","name",m.title),
  el("div","year",(m.date||"").slice(0,4)+" · "+
@@ -470,9 +501,7 @@ function show(m){
   play.disabled=true;
   play.textContent="正在匹配片源…";
   try{
-   const response=await fetch("/testvod");
-   if(!response.ok)throw Error();
-   const {list}=await response.json();
+   const list=await library();
    const item=list.find(f=>matchesFilm(m,f));
    const link=item?.vod_play_url?.split("#")[0].split("$")[1];
    if(!link?.startsWith("https://")){
@@ -480,6 +509,17 @@ function show(m){
     return;
    }
    play.disabled=false;
+   const credit=el("p","");
+   credit.style.fontSize="13px";
+   for(const [label,url] of [[item.license.includes("/by/")?"Blender Foundation":"Internet Archive",item.source],["授权信息",item.license]]){
+    const a=el("a","",label);
+    a.style.color="#91bdff";
+    a.href=url;
+    a.target="_blank";
+    a.rel="noopener";
+    credit.append(a,"  ");
+   }
+   box.append(credit);
    play.textContent="▶ 立即播放";
    play.onclick=()=>openScreen(link,m.title);
   }catch{
@@ -521,6 +561,7 @@ function feature(m){
 async function home(v){
  $("hero").hidden=false;
  const groups=[
+  ["available","有片源 · 经典电影与短片"],
   ["trending","今日全球热门"],
   ["latest","最新上映电影"],
   ["tv","热门电视剧"],
@@ -617,7 +658,7 @@ $("search").onsubmit=e=>{
  if(q)browse("trending",q);
 };
 
-browse("home");
+browse(location.hash==="#available"?"available":"home");
 </script>
 </body>
 </html>
