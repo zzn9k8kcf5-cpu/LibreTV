@@ -21,7 +21,7 @@ const Sources=(()=>{
    return text?body:JSON.parse(body);
   }finally{clearTimeout(timer)}
  }
- const active=()=>sources.filter(s=>s.enabled);
+ const active=()=>sources.filter(s=>s.enabled&&s.kind!=="hg");
  function parse(s,query,body){
   const rows=[];
   let name='';
@@ -197,11 +197,171 @@ const Sources=(()=>{
    }
   });
  }
+ const hgURL='https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/subs/vod.json';
+ function inspectHG(code){
+  const deps=[...new Set(Array.from(code.matchAll(/\bhg\.(\w+)/g),m=>m[1]))].sort();
+  if(!/export\s+(?:const\s+meta|default)/.test(code))return '未识别的脚本格式';
+  return '需要 HPP 运行环境 · '+(deps.join(' / ')||'自定义脚本');
+ }
+ async function hgList(address){
+  const data=await read(address);
+  if(!Array.isArray(data.plugins)||!data.plugins.length)throw Error('empty');
+  const base=secure(address);
+  if(/\/CoderL98\/hghub-plugins(?:@main|\/main)\/subs\//i.test(base.pathname))
+    base.pathname=base.pathname.replace(/subs\/[^/]+$/,'');
+  const items=[];
+  for(const p of data.plugins){
+   if(!p?.id||typeof p.url!=='string'||p.mature||p.adult||p.flags?.includes?.('mature'))continue;
+   const u=secure(p.url,base);
+   if(u.origin!==base.origin||!u.pathname.endsWith('.js'))continue;
+   items.push({id:String(p.id),name:String(p.name||p.id),version:String(p.version||''),url:u.href});
+  }
+  if(!items.length)throw Error('empty');
+  return items;
+ }
+ function renderHG(row,s,persist,remove){
+  const summary=el('strong','',s.name+' · '+s.plugins.length+' 个插件');
+  const note=el('small','','仅管理清单与检测代码，HPP 脚本尚不能在网页中播放。');
+  const results=el('details','');
+  results.append(el('summary','','查看插件与兼容性'));
+  const checks=[];
+  for(const p of s.plugins){
+   const entry=el('div','sourceEntry'),label=el('strong','',p.name+'  '+p.version);
+   const status=el('small','',p.check||'未检测');
+   const check=btn('检测','secondary',async()=>{
+    check.disabled=true;status.textContent='读取中…';
+    try{
+     const code=await read(p.url,{},'',true);
+     status.textContent=p.check=inspectHG(code);
+    }catch{status.textContent='读取失败，请检查网络或跨域权限'}
+    finally{check.disabled=false}
+   });
+   checks.push(check);entry.append(label,check,status);results.append(entry);
+  }
+  const refresh=btn('刷新订阅','secondary',async()=>{
+   refresh.disabled=true;
+   try{
+    const updated=await hgList(s.url);
+    s.plugins=updated;persist();
+   }catch{note.textContent='刷新失败，保留上次清单'}
+   finally{refresh.disabled=false}
+  });
+  const scan=btn('检测全部','secondary',async()=>{
+   results.open=true;scan.disabled=true;
+   for(let i=0;i<checks.length&&row.isConnected;i+=3)
+    await Promise.all(checks.slice(i,i+3).map(b=>b.onclick()));
+   scan.disabled=false;
+  });
+  row.append(summary,note,refresh,scan,btn('移除','secondary',remove),results);
+ }
+
+ const hgPreset={kind:'hg',name:'HGhub 影视订阅',enabled:false,url:hgURL,plugins:[
+ {
+  "id": "4kav",
+  "name": "4k-av",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/4kav.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / html / http"
+ },
+ {
+  "id": "anfuns",
+  "name": "anfuns",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/anfuns.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / html / http"
+ },
+ {
+  "id": "aowu",
+  "name": "嗷呜动漫",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/aowu.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / cookies / crypto / endpoint / html / http"
+ },
+ {
+  "id": "apple",
+  "name": "小苹果",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/apple.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / http"
+ },
+ {
+  "id": "duanjutt",
+  "name": "短剧天堂",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/duanjutt.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / html / http"
+ },
+ {
+  "id": "hdmoli",
+  "name": "hdmoli",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/hdmoli.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / endpoint / html / http"
+ },
+ {
+  "id": "hjkk",
+  "name": "韩剧看看",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/hjkk.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / endpoint / html / http"
+ },
+ {
+  "id": "jdys",
+  "name": "绝对影视",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/jdys.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / crypto / endpoint / html / http"
+ },
+ {
+  "id": "jpyy",
+  "name": "金牌影视",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/jpyy.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / crypto / endpoint / http"
+ },
+ {
+  "id": "saohuo",
+  "name": "烧火电影",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/saohuo.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / html / http"
+ },
+ {
+  "id": "tiantian",
+  "name": "天天影视",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/tiantian.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / crypto / endpoint / http"
+ },
+ {
+  "id": "wwgz",
+  "name": "农民影视",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/wwgz.js",
+  "check": "需要 HPP 运行环境 · PluginError / endpoint / html / http"
+ },
+ {
+  "id": "xiaohys",
+  "name": "小红影视",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/xiaohys.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / crypto / endpoint / html / http"
+ },
+ {
+  "id": "xingya",
+  "name": "星芽短剧",
+  "version": "1.0.1",
+  "url": "https://raw.githubusercontent.com/CoderL98/hghub-plugins/main/plugins/xingya.js",
+  "check": "需要 HPP 运行环境 · PluginError / codec / endpoint / http / settings / storage"
+ }
+]};
+ const removed='night.hg.hidden';
+ try{ if(!localStorage.getItem(removed)&&!sources.some(s=>s.url===hgURL))sources.push(hgPreset);}catch{sources.push(hgPreset)}
  function manage(){
   const dlg=el('dialog','sources');
   dlg.innerHTML=`<button class="close" aria-label="关闭">×</button><h2>片源管理</h2>
   <p>夜幕片库始终启用。添加的片源仅保存在当前浏览器，启用后会收到搜索词和打开的片名。</p>
-  <form><select aria-label="片源类型"><option value="stremio">Stremio 插件 · manifest.json</option><option value="mac">MacCMS JSON</option><option value="m3u">M3U 频道列表</option><option value="box">TVBox JSON · 导入兼容站点</option><option value="jelly">Jellyfin 服务器</option></select>
+  <form><select aria-label="片源类型"><option value="hg">HGhub 插件订阅</option><option value="stremio">Stremio 插件 · manifest.json</option><option value="mac">MacCMS JSON</option><option value="m3u">M3U 频道列表</option><option value="box">TVBox JSON · 导入兼容站点</option><option value="jelly">Jellyfin 服务器</option></select>
   <input placeholder="片源名称" maxlength="45" required>
   <input type="url" placeholder="HTTPS 地址" required autocomplete="off">
   <input type="password" placeholder="Jellyfin 用户令牌 · 仅本页有效" hidden autocomplete="off">
@@ -214,11 +374,29 @@ const Sources=(()=>{
    name.placeholder=name.required?'片源名称':'插件名称（自动读取）';
    url.placeholder=name.required?'HTTPS 地址':'https://…/manifest.json';
   };
-  kind.onchange();
+  const originalChange=kind.onchange;
+  kind.onchange=()=>{
+   originalChange();
+   if(kind.value==='hg'){
+    name.required=false;name.placeholder='订阅名称（选填）';
+    url.value=hgURL;save.textContent='导入插件清单';
+   }else{
+    if(url.value===hgURL)url.value='';
+    save.textContent='保存片源';
+   }
+  };
+  kind.value='stremio';kind.onchange();
   function draw(){
    list.replaceChildren();
    for(const s of sources){
     const row=el('div','sourceEntry'),status=el('small','');
+    if(s.kind==='hg'){
+     renderHG(row,s,persist,()=>{
+      if(s.url===hgURL)localStorage.setItem(removed,'1');
+      sources=sources.filter(x=>x!==s);persist();
+     });
+     list.append(row);continue;
+    }
     row.append(el('strong','',s.name+' · '+new URL(s.url).host),
      btn(s.enabled?'停用':'启用','secondary',()=>{s.enabled=!s.enabled;persist()}),
      btn('检测','secondary',async()=>{
@@ -252,6 +430,12 @@ const Sources=(()=>{
    try{
     const address=secure(url.value.trim().replace(/^stremio:\/\//i,'https://')).href;
     let items=[{name:name.value.trim(),kind:kind.value,url:address,enabled:true}];
+    if(kind.value==='hg'){
+     items[0].plugins=await hgList(address);
+     items[0].enabled=false;
+     items[0].name=items[0].name||'HGhub 影视订阅';
+     if(address===hgURL)localStorage.removeItem(removed);
+    }
     if(kind.value==='stremio'){
      const manifest=await addon(address);
      items[0].name=name.value.trim()||manifest.name;
@@ -271,7 +455,7 @@ const Sources=(()=>{
      if(index<0)sources.push(item);
      else if(kind.value!=='box')sources[index]=item;
     }
-    persist();msg.textContent='已保存，重新搜索或打开详情即可使用';
+    persist();msg.textContent=kind.value==='hg'?'已导入清单，请展开查看兼容性':'已保存，重新搜索或打开详情即可使用';
     name.value=url.value=token.value='';
    }catch(err){msg.textContent=err.message==='unsupported'?'此插件不提供兼容 IMDb 的电影或剧集播放接口':'保存失败，请检查 HTTPS 地址、配置格式与跨域权限'}
    finally{save.disabled=false}
