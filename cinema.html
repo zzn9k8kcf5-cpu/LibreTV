@@ -436,6 +436,15 @@ function card(m){
  return c;
 }
 
+function matchesFilm(m,f){
+ if(m.type!=="movie")return false;
+ if(f.tmdb_id)return String(f.tmdb_id)===String(m.id);
+ const year=m.date?.slice(0,4);
+ if(!year||year!==String(f.vod_year))return false;
+ const norm=t=>String(t||"").toLowerCase().trim().replace(/\s+/g," ");
+ const names=[m.title,m.original_title].map(norm).filter(Boolean);
+ return [...names,names.join(" "),names.slice().reverse().join(" ")].includes(norm(f.vod_name));
+}
 function show(m){
  modal.replaceChildren();
  const close=btn("×","close",()=>modal.close());
@@ -453,9 +462,51 @@ function show(m){
   el("div","rating","★ "+m.rating+"  ·  "+m.date),
   el("p","",m.overview)
  );
- const play=btn("▶ 前往播放器搜索","primary",()=>{
-  location.href="/?ac=videolist&wd="+encodeURIComponent(m.title);
- });
+ const play=btn("正在匹配片源…","primary",()=>{});
+ play.disabled=true;
+ const status=el("p","","");
+ const video=document.createElement("video");
+ video.controls=true;
+ video.playsInline=true;
+ video.hidden=true;
+ video.style.cssText="width:100%;background:black;aspect-ratio:16/9";
+ modal.addEventListener("close",()=>{
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+ },{once:true});
+ async function match(){
+  play.disabled=true;
+  play.textContent="正在匹配片源…";
+  try{
+   const response=await fetch("/testvod");
+   if(!response.ok)throw Error();
+   const {list}=await response.json();
+   const item=list.find(f=>matchesFilm(m,f));
+   const link=item?.vod_play_url?.split("#")[0].split("$")[1];
+   if(!link?.startsWith("https://")){
+    play.textContent="暂无可用片源";
+    return;
+   }
+   play.disabled=false;
+   play.textContent="▶ 立即播放";
+   play.onclick=()=>{
+    const cover=modal.querySelector("img.cover");
+    if(cover)cover.hidden=true;
+    video.hidden=false;
+    modal.scrollTop=0;
+    status.textContent="";
+    video.onerror=()=>status.textContent="播放失败，请检查网络或片源";
+    video.src=link;
+    video.play().catch(()=>{if(!video.error)status.textContent="请点视频中的播放按钮";});
+   };
+  }catch{
+   play.textContent="重新匹配片源";
+   play.disabled=false;
+   play.onclick=match;
+  }
+ }
+ match();
  const fav=btn(saved(m)?"✓ 已收藏":"＋ 收藏","secondary",
  ()=>toggle(m,fav));
  const official=btn("查看 TMDB","secondary",()=>{
@@ -464,7 +515,8 @@ function show(m){
    "_blank","noopener");
  });
  box.append(play,fav,official);
- box.append(el("p","","播放取决于已配置的影视源。若播放器未自动搜索，请输入片名。"));
+ box.append(status);
+ modal.append(video);
  modal.append(box);
  modal.showModal();
 }
