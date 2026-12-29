@@ -66,7 +66,27 @@ function openScreen(url,title){
  v.onplay=v.onpause=sync;
  v.onplaying=()=>{out.textContent='';reveal()};
  v.onwaiting=()=>out.textContent='缓冲中…';
- v.onerror=()=>{out.textContent='播放失败，请返回后重试';reveal()};
+ const links=Array.isArray(url)?url:[url];
+ let lineIndex=0,startTimer;
+ function tryLine(){
+  clearTimeout(startTimer);
+  v.src=links[lineIndex];start();
+  if(lineIndex+1<links.length)startTimer=setTimeout(()=>{
+   if(!v.paused&&v.readyState<2)nextLine();
+  },14000);
+ }
+ function nextLine(){
+  clearTimeout(startTimer);
+  if(!dialog.open)return;
+  if(lineIndex+1<links.length){
+   lineIndex++;
+   tryLine();
+   out.textContent='已切换备用线路';
+   return;
+  }
+  out.textContent='播放失败，请返回后重试';reveal()}
+ v.onerror=nextLine;
+ v.addEventListener('playing',()=>clearTimeout(startTimer));
  const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
  function update(){
   const d=Number.isFinite(v.duration)?v.duration:0;
@@ -197,9 +217,9 @@ function openScreen(url,title){
  for(const row of [top,bar])row.onpointerdown=()=>{cancel();reveal()};
  dialog.onclose=()=>{
   cancel();clearTimeout(fade);window.removeEventListener("blur",cancel);document.removeEventListener("visibilitychange",cancel);
-  clearTimeout(timer);v.onerror=null;v.pause();v.removeAttribute('src');v.load();dialog.remove();
+  clearTimeout(startTimer);clearTimeout(timer);v.onerror=null;v.pause();v.removeAttribute('src');v.load();dialog.remove();
  };
  document.body.append(dialog);
  dialog.showModal();
- sync();update();v.src=url;start();
+ sync();update();tryLine();
 }

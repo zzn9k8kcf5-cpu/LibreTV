@@ -317,7 +317,24 @@ nav button.active{
 } 
 </style>
 <link rel="stylesheet" href="/css/screen.css?v=gestures">
-<script defer src="/js/screen.js?v=pad2"></script>
+<script defer src="/js/screen.js?v=lines1"></script>
+<script defer src="/js/sources.js"></script>
+<style>
+.sourceButton{background:#91bdff19;color:#bad8ff;border-radius:20px;padding:10px 14px;white-space:nowrap}
+.sources{padding:28px;line-height:1.6}
+.sources h2{margin:0 0 18px}
+.sources p,.sourceList small,.sources small{color:#acbed5;font-size:14px}
+.sources form,.sourceList,.savedSources{display:grid;gap:10px}
+.sources input,.sources select,.sourcePick select{color:white;background:#252d3b;border:1px solid #ffffff17;padding:12px;border-radius:12px;width:100%;font:inherit;min-width:0}
+.sourceEntry{border-top:1px solid #ffffff22;padding:12px 0;overflow-wrap:anywhere}
+.sourceEntry strong,.sourceEntry small{display:block}
+.sourceEntry button{padding:10px 14px}
+.sourceList{max-height:42vh;overflow:auto;padding:15px 0}
+section>.sourceList{margin:0 4% 20px}
+.sourcePick{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sourcePick select{width:auto;max-width:100%}
+@media(max-width:500px){header{gap:6px}.sourceButton{padding:8px}header form input{width:95px}}
+</style>
 </head>
 <body>
 <header>
@@ -505,7 +522,7 @@ function show(m){
    const item=list.find(f=>matchesFilm(m,f));
    const link=item?.vod_play_url?.split("#")[0].split("$")[1];
    if(!link?.startsWith("https://")){
-    play.textContent="暂无可用片源";
+    play.textContent="内置片库暂无片源";
     return;
    }
    play.disabled=false;
@@ -537,6 +554,7 @@ function show(m){
    "_blank","noopener");
  });
  box.append(play,fav,official);
+ Sources.search(box,m.title,m);
 
  modal.append(box);
  modal.showModal();
@@ -612,7 +630,9 @@ async function browse(type,wd=""){
  const title=wd?"搜索结果 · "+wd:categories[type];
  const section=el("section");
  const grid=el("div","grid");
- section.append(el("h2","",title),grid);
+ section.append(el("h2","",title));
+ if(wd)Sources.search(section,wd);
+ section.append(grid);
  main.append(section);
  if(type==="fav"&&!wd){
   favorites.forEach(m=>grid.append(card(m)));
