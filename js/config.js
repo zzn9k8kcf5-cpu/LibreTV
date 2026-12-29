@@ -121,3 +121,329 @@ const CUSTOM_API_CONFIG = {
 
 // 隐藏内置黄色采集站API的变量
 const HIDE_BUILTIN_ADULT_APIS = false;
+
+/* 夜幕影院统一视觉升级 */
+(() => {
+  const style = document.createElement("style");
+
+  style.textContent = `
+  :root{
+    color-scheme:dark;
+    --night-blue:#79b8ff;
+  }
+
+  body{
+    background:#080a0f!important;
+    background-image:radial-gradient(
+      ellipse at 50% 0%,
+      #142035 0%,
+      #080a0f 48%
+    )!important;
+    background-attachment:fixed!important;
+    color:#f5f5f7!important;
+    font-family:-apple-system,BlinkMacSystemFont,
+    "PingFang SC",sans-serif!important;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  button{
+    -webkit-appearance:none;
+    appearance:none;
+    -webkit-tap-highlight-color:transparent;
+    transition:background-color .2s,transform .2s;
+  }
+
+  button:active{
+    transform:scale(.97);
+  }
+
+  /* 品牌 */
+  header h1.gradient-text{
+    background:none!important;
+    -webkit-text-fill-color:#f5f5f7!important;
+    color:#f5f5f7!important;
+    font-size:34px!important;
+    font-weight:750!important;
+    letter-spacing:1px;
+  }
+
+  header h1.gradient-text
+
+  header .logo-icon,
+  header a > svg:has(+ h1){
+    display:none!important;
+  }
+
+  header.text-center{
+    margin-top:18px!important;
+  }
+
+  header.text-center p{
+    color:#93a4bc!important;
+    font-size:14px!important;
+    letter-spacing:4px;
+  }
+
+  /* 搜索区域 */
+  #searchArea{
+    padding:12px 0 24px;
+  }
+
+  #searchArea .max-w-2xl{
+    max-width:760px!important;
+  }
+
+  #searchArea .items-stretch{
+    background:#ffffff0d!important;
+    border:1px solid #ffffff21!important;
+    border-radius:19px!important;
+    overflow:hidden!important;
+    height:58px!important;
+    box-shadow:0 12px 40px #0003!important;
+    backdrop-filter:blur(25px);
+    -webkit-backdrop-filter:blur(25px);
+  }
+
+  #searchInput{
+    background:transparent!important;
+    color:white!important;
+    border:none!important;
+    box-shadow:none!important;
+    min-width:0!important;
+    font-size:17px!important;
+    padding:0 18px!important;
+  }
+
+  #searchInput
+
+  #clearSearchInput{
+    background:transparent!important;
+    border:0!important;
+  }
+
+  #searchArea button[onclick="resetToHome()"]{
+    background:#ffffff0c!important;
+    color:#a8cfff!important;
+    font-weight:500!important;
+  }
+
+  #searchArea button[onclick="search()"]{
+    background:#f5f5f7!important;
+    color:#10141b!important;
+    font-weight:600!important;
+    border-radius:14px!important;
+    margin:5px!important;
+  }
+
+  /* 搜索结果 */
+  #results{
+    gap:20px!important;
+  }
+
+  #results > div{
+    background:#151922!important;
+    border:1px solid #ffffff0c!important;
+    border-radius:19px!important;
+    overflow:hidden!important;
+    box-shadow:0 8px 24px #0003!important;
+    transition:transform .25s ease!important;
+  }
+
+  #results > div:active{
+    transform:scale(.98);
+  }
+
+  #results img{
+    object-fit:cover!important;
+    border-radius:12px!important;
+  }
+
+  #results h3{
+    color:#f5f5f7!important;
+    font-size:17px!important;
+    font-weight:600!important;
+  }
+
+  /* 隐藏原版重复的豆瓣首页 */
+  #doubanArea{
+    display:none!important;
+  }
+
+  /* 统一颜色 */
+  .bg-pink-600,
+  .bg-pink-500,
+  .bg-blue-600{
+    background:#287ee8!important;
+    border-radius:12px!important;
+  }
+
+  .text-pink-500,
+  .text-pink-400,
+  .text-blue-400{
+    color:#8ec3ff!important;
+  }
+
+  /* 播放器顶部 */
+  .player-header-fixed{
+    background:#090c12df!important;
+    backdrop-filter:blur(30px);
+    -webkit-backdrop-filter:blur(30px);
+    border-bottom:1px solid #ffffff12!important;
+    padding:16px 4%!important;
+  }
+
+  .player-header-fixed h1{
+    font-size:21px!important;
+  }
+
+  /* 选集按钮 */
+  #episodesList{
+    gap:12px!important;
+  }
+
+  #episodesList button{
+    border-radius:13px!important;
+    border:1px solid #ffffff12!important;
+    min-height:46px;
+    font-size:15px!important;
+    font-weight:500;
+  }
+
+  #episodesList button:not(.active):not(.bg-blue-600){
+    background:#ffffff0d;
+    color:#e7eaf0;
+  }
+
+  #episodesList button.active{
+    background:#287ee8!important;
+    color:white!important;
+  }
+
+  /* 视频区域 */
+  video{
+    background:#000;
+  }
+
+  #player{
+    overflow:hidden;
+    border-radius:18px;
+  }
+
+  /* 弹窗 */
+  #passwordModal > div,
+  #settingsPanel,
+  #historyPanel{
+    background:#141821f5!important;
+    border:1px solid #ffffff14!important;
+    backdrop-filter:blur(28px);
+    -webkit-backdrop-filter:blur(28px);
+  }
+
+  #passwordModal input{
+    border-radius:14px!important;
+    background:#ffffff0d!important;
+    color:#fff!important;
+  }
+
+  footer{
+    opacity:.65;
+    font-size:12px!important;
+  }
+
+  @media(max-width:700px){
+    header h1.gradient-text{
+      font-size:28px!important;
+    }
+
+    .player-header-fixed h1{
+      font-size:17px!important;
+    }
+
+    #searchArea .items-stretch{
+      height:52px!important;
+    }
+
+    #searchInput{
+      font-size:16px!important;
+      padding:0 10px!important;
+    }
+
+    #results{
+      gap:14px!important;
+    }
+  }
+  `;
+
+  document.head.appendChild(style);
+
+  function setupNightCinema(){
+    const logo=document.querySelector(
+      "header h1.gradient-text"
+    );
+
+    if(logo){
+      logo.textContent="夜幕影院";
+    }
+
+    const slogan=document.querySelector(
+      "header.text-center p"
+    );
+
+    if(slogan){
+      slogan.textContent="夜幕降临，好戏开场";
+    }
+
+    const homeButtons=document.querySelectorAll(
+      'header a[onclick*="resetToHome"],'+
+      '#homeButton,'+
+      '#searchArea button[onclick="resetToHome()"]'
+    );
+
+    homeButtons.forEach(button=>{
+      button.addEventListener("click",event=>{
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        location.href="/cinema";
+      },true);
+    });
+
+    const input=document.getElementById("searchInput");
+
+    if(input){
+      document.title="搜索影视 · 夜幕影院";
+      input.placeholder="搜索电影、电视剧、动漫";
+
+      const params=new URLSearchParams(location.search);
+      const keyword=params.get("wd");
+
+      if(keyword){
+        input.value=keyword;
+
+        input.dispatchEvent(
+          new Event("input",{bubbles:true})
+        );
+
+        const searchButton=document.querySelector(
+          '#searchArea button[onclick="search()"]'
+        );
+
+        if(searchButton){
+          setTimeout(()=>{
+            if(input.value===keyword){
+              searchButton.click();
+            }
+          },800);
+        }
+      }
+    }
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener(
+      "DOMContentLoaded",
+      setupNightCinema
+    );
+  }else{
+    setupNightCinema();
+  }
+})();
