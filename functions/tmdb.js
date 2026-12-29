@@ -40,10 +40,14 @@ export async function onRequestGet({ request, env }) {
       ? routes[type]
       : routes.trending;
 
+  const lookup=params.get("lookup"),id=params.get("id");
+  if(lookup && (!["movie","tv"].includes(lookup)||!/^\d{1,10}$/.test(id||"")))
+    return Response.json({error:"无效影片编号"},{status:400});
   const api = new URL(
-    "https://api.themoviedb.org/3" + route
+    "https://api.themoviedb.org/3" + (lookup ? "/"+lookup+"/"+id : route)
   );
 
+  if(lookup)api.searchParams.set("append_to_response","external_ids");
   api.searchParams.set("language", "zh-CN");
   api.searchParams.set("page", String(page));
   api.searchParams.set("include_adult", "false");
@@ -100,6 +104,11 @@ export async function onRequestGet({ request, env }) {
 
     const data = await response.json();
 
+    if(lookup)return Response.json({
+      imdb:data.external_ids?.imdb_id||data.imdb_id||null,
+      seasons:(data.seasons||[]).filter(s=>s.season_number>0&&s.episode_count>0)
+        .map(s=>[s.season_number,s.episode_count])
+    },{headers:{"Cache-Control":"public, max-age=3600"}});
     const list = (data.results || [])
       .filter(item =>
         (item.title || item.name) &&

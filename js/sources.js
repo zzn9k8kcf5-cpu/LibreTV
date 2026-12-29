@@ -93,13 +93,86 @@ const Sources=(()=>{
   });
   group.append(ep,line,play);box.append(group);
  }
+ async function addon(address){
+  const u=secure(address);
+  if(!u.pathname.endsWith('/manifest.json'))throw Error('manifest');
+  const d=await read(u);
+  const types=new Set();
+  for(const r of d.resources||[]){
+   if((r.name||r)!=='stream')continue;
+   const prefixes=r.idPrefixes??d.idPrefixes;
+   if(prefixes?.length&&!prefixes.some(p=>'tt'.startsWith(p)))continue;
+   for(const t of r.types||d.types||[])if(['movie','series'].includes(t))types.add(t);
+  }
+  if(!types.size)throw Error('unsupported');
+  return {name:String(d.name||u.hostname),types:[...types]};
+ }
+ async function stremio(parent,m,plugins){
+  const type=m.type==='tv'?'series':'movie';
+  const supported=plugins.filter(p=>p.types.includes(type));
+  const area=el('div','sourceList'),state=el('small','','Stremio · 查询 IMDb 编号…');
+  area.append(state);parent.append(area);
+  if(!supported.length){state.textContent='Stremio · 已启用插件不支持此类型';return}
+  try{
+   const meta=await read(location.origin+'/tmdb',{lookup:m.type,id:m.id});
+   if(!/^tt\d+$/.test(meta.imdb||'')){state.textContent='Stremio · 缺少 IMDb 编号';return}
+   const lines=el('div','');
+   const season=el('select'),episode=el('select');
+   let version=0;
+   async function refresh(){
+    const current=++version;
+    lines.replaceChildren();
+    state.textContent='Stremio · 正在匹配线路…';
+    const label=type==='series'?'S'+season.value+'E'+episode.value:'正片';
+    const id=meta.imdb+(type==='series'?':'+season.value+':'+episode.value:'');
+    const rows=[],messages=[];
+    await Promise.all(supported.map(async s=>{
+     try{
+      const u=secure(s.url);
+      u.pathname=u.pathname.replace(/manifest\.json$/,'stream/'+type+'/'+id+'.json');
+      const {streams}=await read(u);
+      if(!Array.isArray(streams))throw Error();
+      let count=0;
+      for(const stream of streams){
+       if(typeof stream.url!=='string'||!stream.url.startsWith('https://')||stream.behaviorHints?.proxyHeaders)continue;
+       try{
+        rows.push({source:s.name+' · '+String(stream.name||stream.title||count+1).slice(0,60),episode:label,url:secure(stream.url).href});
+        count++;
+       }catch{}
+      }
+      messages.push(s.name+' '+(count?count+' 条直链':streams.length?'仅有不兼容线路':'无结果'));
+     }catch{messages.push(s.name+' 连接失败')}
+    }));
+    if(current!==version)return;
+    state.textContent='Stremio · '+messages.join(' / ');
+    if(rows.length)picker(lines,m.title,rows);
+   }
+   if(type==='series'){
+    if(!meta.seasons?.length){state.textContent='Stremio · 暂无分集信息';return}
+    const controls=el('div','sourcePick');
+    season.setAttribute('aria-label','季');episode.setAttribute('aria-label','集');
+    for(const [n] of meta.seasons)season.add(new Option('第 '+n+' 季',n));
+    function fill(){
+     episode.replaceChildren();
+     const count=meta.seasons.find(([n])=>n===Number(season.value))[1];
+     for(let i=1;i<=count;i++)episode.add(new Option('第 '+i+' 集',i));
+    }
+    fill();season.onchange=()=>{fill();refresh()};episode.onchange=refresh;
+    controls.append(season,episode);area.append(controls);
+   }
+   area.append(lines);await refresh();
+  }catch{state.textContent='Stremio · 影片编号查询失败，请稍后重试'}
+ }
  function search(parent,q,m){
-  if(!active().length)return;
+  const plugins=active().filter(s=>s.kind==='stremio');
+  if(m&&plugins.length)stremio(parent,m,plugins);
+  const regular=active().filter(s=>s.kind!=='stremio');
+  if(!regular.length)return;
   const area=el('div','sourceList'),state=el('small','','正在查询片源…');
   area.append(state);parent.append(area);
   const groups=new Map();
-  let pending=active().length,errors=0;
-  active().forEach(async s=>{
+  let pending=regular.length,errors=0;
+  regular.forEach(async s=>{
    try{
     const rows=await find(s,q);
     for(const r of rows){
@@ -128,15 +201,20 @@ const Sources=(()=>{
   const dlg=el('dialog','sources');
   dlg.innerHTML=`<button class="close" aria-label="关闭">×</button><h2>片源管理</h2>
   <p>夜幕片库始终启用。添加的片源仅保存在当前浏览器，启用后会收到搜索词和打开的片名。</p>
-  <form><select aria-label="片源类型"><option value="mac">MacCMS JSON</option><option value="m3u">M3U 频道列表</option><option value="box">TVBox JSON · 导入兼容站点</option><option value="jelly">Jellyfin 服务器</option></select>
+  <form><select aria-label="片源类型"><option value="stremio">Stremio 插件 · manifest.json</option><option value="mac">MacCMS JSON</option><option value="m3u">M3U 频道列表</option><option value="box">TVBox JSON · 导入兼容站点</option><option value="jelly">Jellyfin 服务器</option></select>
   <input placeholder="片源名称" maxlength="45" required>
   <input type="url" placeholder="HTTPS 地址" required autocomplete="off">
   <input type="password" placeholder="Jellyfin 用户令牌 · 仅本页有效" hidden autocomplete="off">
   <button class="primary">保存片源</button></form><small role="status"></small><div class="savedSources"></div>
-  <p>仅添加可信、有使用权且允许跨域访问的 HTTPS 接口。地址以明文保存在此设备，请勿填写含密钥的地址。TVBox 仅提取 type 1 的 JSON 站点，默认停用。Jellyfin 使用直放，刷新后需重新填写令牌。</p>`;
+  <p>Stremio 在打开详情时发送 IMDb 编号，仅支持 HTTPS 直链。仅添加可信、有使用权且允许跨域访问的 HTTPS 接口。地址以明文保存在此设备，请勿填写含密钥的地址。TVBox 仅提取 type 1 的 JSON 站点，默认停用。Jellyfin 使用直放，刷新后需重新填写令牌。</p>`;
   const [kind,name,url,token,save]=dlg.querySelector('form').elements;
   const msg=dlg.querySelector('small'),list=dlg.querySelector('.savedSources');
-  kind.onchange=()=>{token.hidden=kind.value!=='jelly';token.required=!token.hidden};
+  kind.onchange=()=>{token.hidden=kind.value!=='jelly';token.required=!token.hidden;
+   name.required=kind.value!=='stremio';
+   name.placeholder=name.required?'片源名称':'插件名称（自动读取）';
+   url.placeholder=name.required?'HTTPS 地址':'https://…/manifest.json';
+  };
+  kind.onchange();
   function draw(){
    list.replaceChildren();
    for(const s of sources){
@@ -145,7 +223,9 @@ const Sources=(()=>{
      btn(s.enabled?'停用':'启用','secondary',()=>{s.enabled=!s.enabled;persist()}),
      btn('检测','secondary',async()=>{
       status.textContent='检测中…';
-      try{const rows=await find(s,'');status.textContent='已连接 · 返回 '+rows.length+' 条线路'}
+      try{
+       if(s.kind==='stremio'){status.textContent='支持 '+(await addon(s.url)).types.join(' / ');return}
+       const rows=await find(s,'');status.textContent='已连接 · 返回 '+rows.length+' 条线路'}
       catch(e){status.textContent=e.message.startsWith('HTTP')?e.message:'连接失败，请检查地址、跨域权限或令牌'}
      }),
      btn('移除','secondary',()=>{tokens.delete(s.url);sources=sources.filter(x=>x!==s);persist()}));
@@ -170,8 +250,13 @@ const Sources=(()=>{
   dlg.querySelector('form').onsubmit=async e=>{
    e.preventDefault();save.disabled=true;
    try{
-    const address=secure(url.value.trim()).href;
+    const address=secure(url.value.trim().replace(/^stremio:\/\//i,'https://')).href;
     let items=[{name:name.value.trim(),kind:kind.value,url:address,enabled:true}];
+    if(kind.value==='stremio'){
+     const manifest=await addon(address);
+     items[0].name=name.value.trim()||manifest.name;
+     items[0].types=manifest.types;
+    }
     if(kind.value==='box'){
      items=[];
      for(const site of (await read(address)).sites){
@@ -188,7 +273,7 @@ const Sources=(()=>{
     }
     persist();msg.textContent='已保存，重新搜索或打开详情即可使用';
     name.value=url.value=token.value='';
-   }catch{msg.textContent='保存失败，请检查 HTTPS 地址、配置格式与跨域权限'}
+   }catch(err){msg.textContent=err.message==='unsupported'?'此插件不提供兼容 IMDb 的电影或剧集播放接口':'保存失败，请检查 HTTPS 地址、配置格式与跨域权限'}
    finally{save.disabled=false}
   };
   draw();document.body.append(dlg);dlg.showModal();
