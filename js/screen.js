@@ -1,0 +1,98 @@
+function openScreen(url,title){
+ const dialog=document.createElement('dialog');
+ dialog.className='screen';
+ dialog.innerHTML=`<article>
+ <video playsinline></video><output aria-live="polite"></output>
+ <div class="rail upper"><b></b></div>
+ <div class="rail lower">
+ <input type="range" aria-label="播放进度" min="0" max="1000" value="0">
+ <time></time>
+ <select aria-label="倍速"><option value=".5">0.5×</option><option value=".75">0.75×</option><option selected value="1">倍速</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+ </div></article>`;
+ const get=s=>dialog.querySelector(s);
+ const stage=get('article'),v=get('video'),top=get('.upper'),bar=get('.lower');
+ const seek=get('input'),rate=get('select'),out=get('output');
+ get('b').textContent=title;
+ dialog.setAttribute('aria-label',title);
+ let timer;
+ function reveal(){
+  clearTimeout(timer);
+  stage.classList.remove('quiet');
+  if(!v.paused)timer=setTimeout(()=>stage.classList.add('quiet'),3500);
+ }
+ function icon(button,label,path){
+  button.setAttribute('aria-label',label);
+  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+ }
+ function control(parent,label,path,action,first=false){
+  const b=document.createElement('button');
+  icon(b,label,path);
+  b.onclick=action;
+  if(first)parent.prepend(b);else parent.append(b);
+  return b;
+ }
+ control(top,'返回详情','M15 4L7 12L15 20',()=>dialog.close(),true);
+ if(document.pictureInPictureEnabled&&v.requestPictureInPicture)
+  control(top,'画中画','M21 10V4H3V19H9 M12 12H22V20H12Z',async()=>{
+   try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await v.requestPictureInPicture()}
+   catch{out.textContent='当前无法开启画中画'}
+  });
+ if(v.webkitShowPlaybackTargetPicker)
+  control(top,'隔空播放','M6 17H2V4H22V17H18 M6 22L12 15L18 22Z',()=>v.webkitShowPlaybackTargetPicker());
+ const sound=control(top,'静音','',()=>{v.muted=!v.muted});
+ function volume(){
+  icon(sound,v.muted?'取消静音':'静音','M3 9H7L12 5V19L7 15H3Z '+(v.muted?'M16 9L22 15M22 9L16 15':'M16 9Q19 12 16 15M19 6Q25 12 19 18'));
+ }
+ v.onvolumechange=volume;volume();
+ function jump(delta){
+  if(Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+delta));
+ }
+ for(const n of [10,-10]){
+  const b=control(bar,n>0?'快进10秒':'快退10秒','M4 4V9H9 M4 9A9 9 0 1 1 4 16',()=>jump(n),true);
+  if(n>0)b.firstChild.style.transform='scaleX(-1)';
+  b.style.position='relative';
+  const num=document.createElement('small');
+  num.style.cssText='position:absolute;font-size:10px;top:19px';
+  num.textContent='10';b.append(num);
+ }
+ function start(){out.textContent='';v.play().catch(()=>{if(!v.error)out.textContent='轻点播放继续'})}
+ const toggle=control(bar,'播放','',()=>v.paused?start():v.pause());
+ bar.insertBefore(toggle,bar.children[1]);
+ function sync(){
+  icon(toggle,v.paused?'播放':'暂停',v.paused?'M6 3L20 12L6 21Z':'M7 4H9V20H7Z M15 4H17V20H15Z');
+  toggle.firstChild.style.fill='currentColor';
+  reveal();
+ }
+ v.onplay=v.onpause=sync;
+ v.onplaying=()=>{out.textContent='';reveal()};
+ v.onwaiting=()=>out.textContent='缓冲中…';
+ v.onerror=()=>{out.textContent='播放失败，请返回后重试';reveal()};
+ const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+ function update(){
+  const d=Number.isFinite(v.duration)?v.duration:0;
+  seek.value=d?v.currentTime/d*1000:0;
+  seek.style.setProperty('--pos',seek.value/10+'%');
+  get('time').textContent=fmt(v.currentTime)+' / '+fmt(d);
+ }
+ v.ontimeupdate=v.ondurationchange=update;
+ seek.oninput=()=>{if(Number.isFinite(v.duration))v.currentTime=v.duration*seek.value/1000;update();reveal()};
+ rate.onchange=()=>{v.playbackRate=Number(rate.value);reveal()};
+ control(bar,'切换全屏','M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15',async()=>{
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else if(stage.requestFullscreen)await stage.requestFullscreen();
+   else if(stage.webkitRequestFullscreen)stage.webkitRequestFullscreen();
+   else v.webkitEnterFullscreen();
+  }catch{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else out.textContent='当前浏览器仅支持网页全屏'}
+ });
+ v.onclick=()=>{if(stage.classList.contains('quiet'))reveal();else if(!v.paused)stage.classList.add('quiet')};
+ stage.onpointermove=e=>{if(e.pointerType==='mouse')reveal()};
+ stage.onfocusin=reveal;
+ for(const row of [top,bar])row.onpointerdown=reveal;
+ dialog.onclose=()=>{
+  clearTimeout(timer);v.onerror=null;v.pause();v.removeAttribute('src');v.load();dialog.remove();
+ };
+ document.body.append(dialog);
+ dialog.showModal();
+ sync();update();v.src=url;start();
+}

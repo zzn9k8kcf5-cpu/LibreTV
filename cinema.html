@@ -316,6 +316,8 @@ nav button.active{
  .name{font-size:14px!important}
 } 
 </style>
+<link rel="stylesheet" href="/css/screen.css">
+<script defer src="/js/screen.js"></script>
 </head>
 <body>
 <header>
@@ -464,17 +466,6 @@ function show(m){
  );
  const play=btn("正在匹配片源…","primary",()=>{});
  play.disabled=true;
- const status=el("p","","");
- const video=document.createElement("video");
- video.controls=true;
- video.playsInline=true;
- video.hidden=true;
- video.style.cssText="width:100%;background:black;aspect-ratio:16/9";
- modal.addEventListener("close",()=>{
-  video.pause();
-  video.removeAttribute("src");
-  video.load();
- },{once:true});
  async function match(){
   play.disabled=true;
   play.textContent="正在匹配片源…";
@@ -490,16 +481,7 @@ function show(m){
    }
    play.disabled=false;
    play.textContent="▶ 立即播放";
-   play.onclick=()=>{
-    const cover=modal.querySelector("img.cover");
-    if(cover)cover.hidden=true;
-    video.hidden=false;
-    modal.scrollTop=0;
-    status.textContent="";
-    video.onerror=()=>status.textContent="播放失败，请检查网络或片源";
-    video.src=link;
-    video.play().catch(()=>{if(!video.error)status.textContent="请点视频中的播放按钮";});
-   };
+   play.onclick=()=>openScreen(link,m.title);
   }catch{
    play.textContent="重新匹配片源";
    play.disabled=false;
@@ -515,8 +497,7 @@ function show(m){
    "_blank","noopener");
  });
  box.append(play,fav,official);
- box.append(status);
- modal.append(video);
+
  modal.append(box);
  modal.showModal();
 }
